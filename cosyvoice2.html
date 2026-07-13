@@ -1,0 +1,712 @@
+
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CosyVoice2 API 客户端</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+
+        .tab-container {
+            display: flex;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            background-color: #e0e0e0;
+            margin-right: 5px;
+            margin-bottom: 5px;
+            border-radius: 5px 5px 0 0;
+            transition: background-color 0.3s;
+        }
+
+        .tab.active {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 0 0 5px 5px;
+            border: 1px solid #ddd;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            height: 120px;
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        .result-container {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            min-height: 100px;
+        }
+
+        .audio-player {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .voice-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .voice-item {
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .voice-info {
+            flex-grow: 1;
+        }
+
+        .delete-btn {
+            background-color: #e74c3c;
+        }
+
+        .delete-btn:hover {
+            background-color: #c0392b;
+        }
+
+        .api-key-container {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .loading:after {
+            content: " ";
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin: 0 10px;
+            border-radius: 50%;
+            border: 5px solid #3498db;
+            border-color: #3498db transparent #3498db transparent;
+            animation: loading 1.2s linear infinite;
+        }
+
+        @keyframes loading {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>CosyVoice2 API 客户端</h1>
+
+        <div class="api-key-container">
+            <div class="form-group">
+                <label for="api-key">API Key</label>
+                <input type="text" id="api-key" placeholder="输入您的 API Key">
+            </div>
+        </div>
+
+        <div class="tab-container">
+            <div class="tab active" data-tab="upload-audio">上传参考音频</div>
+            <div class="tab" data-tab="list-audio">参考音频列表</div>
+            <div class="tab" data-tab="text-to-speech">文本转语音</div>
+        </div>
+
+        <div id="upload-audio" class="tab-content active">
+            <h2>上传参考音频</h2>
+            <form id="upload-form">
+                <div class="form-group">
+                    <label for="model">模型</label>
+                    <select id="upload-model" required>
+                        <option value="FunAudioLLM/CosyVoice2-0.5B">FunAudioLLM/CosyVoice2-0.5B</option>
+                        <option value="IndexTeam/IndexTTS-2">IndexTeam/IndexTTS-2</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="custom-name">自定义声音名称</label>
+                    <input type="text" id="custom-name" required placeholder="your-voice-name">
+                </div>
+                <div class="form-group">
+                    <label for="reference-text">参考文本</label>
+                    <textarea id="reference-text" required>在一无所知中, 梦里的一天结束了，一个新的轮回便会开始</textarea>
+                </div>
+                <div class="form-group">
+                    <label for="audio-file">选择音频文件</label>
+                    <input type="file" id="audio-file" accept="audio/*" required>
+                    <small>支持多种音频格式：MP3, WAV, OGG, FLAC 等</small>
+                </div>
+                <button type="submit">上传</button>
+            </form>
+            <div class="loading" id="upload-loading"></div>
+            <div class="result-container" id="upload-result"></div>
+        </div>
+
+        <div id="list-audio" class="tab-content">
+            <h2>参考音频列表</h2>
+            <button id="refresh-list">刷新列表</button>
+            <div class="loading" id="list-loading"></div>
+            <div class="result-container">
+                <ul class="voice-list" id="voice-list"></ul>
+            </div>
+        </div>
+
+        <div id="text-to-speech" class="tab-content">
+            <h2>文本转语音</h2>
+            <form id="tts-form">
+                <div class="form-group">
+                    <label for="tts-model">模型</label>
+                    <select id="tts-model" required>
+                        <option value="FunAudioLLM/CosyVoice2-0.5B">FunAudioLLM/CosyVoice2-0.5B</option>
+                        <option value="IndexTeam/IndexTTS-2">IndexTeam/IndexTTS-2</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="tts-input">输入文本</label>
+                    <textarea id="tts-input"
+                        required>Can you say it with a happy emotion? <|endofprompt|>I'm so happy, Spring Festival is coming!</textarea>
+                </div>
+                <div class="form-group">
+                    <label for="tts-voice">声音选择</label>
+                    <select id="tts-voice" required>
+                        <!-- 自定义声音将在这里动态添加 -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="tts-format">输出格式</label>
+                    <select id="tts-format">
+                        <option value="mp3">MP3</option>
+                        <option value="opus">Opus</option>
+                        <option value="wav">WAV</option>
+                        <option value="pcm">PCM</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="tts-sample-rate">采样率</label>
+                    <input type="number" id="tts-sample-rate" placeholder="44100">
+                </div>
+                <div class="form-group">
+                    <label for="tts-speed">语速 (0.25-4.0)</label>
+                    <input type="number" id="tts-speed" min="0.25" max="4" step="0.01" value="1">
+                </div>
+                <div class="form-group">
+                    <label for="tts-gain">增益 (-10-10)</label>
+                    <input type="number" id="tts-gain" min="-10" max="10" step="0.1" value="0">
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="tts-stream" checked> 流式输出
+                    </label>
+                </div>
+                <button type="submit">生成语音</button>
+            </form>
+            <div class="loading" id="tts-loading"></div>
+            <div class="result-container" id="tts-result">
+                <audio id="audio-player" controls class="audio-player" style="display:none;"></audio>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 在页面加载时加载保存的设置
+        document.addEventListener('DOMContentLoaded', function () {
+            // 从localStorage获取保存的API Key
+            const savedApiKey = localStorage.getItem('cosyvoice2_api_key');
+            if (savedApiKey) {
+                document.getElementById('api-key').value = savedApiKey;
+            }
+
+            // 恢复上次使用的上传模型
+            const savedUploadModel = localStorage.getItem('cosyvoice2_upload_model');
+            if (savedUploadModel) {
+                document.getElementById('upload-model').value = savedUploadModel;
+            }
+
+            // 恢复上次使用的TTS模型
+            const savedTtsModel = localStorage.getItem('cosyvoice2_tts_model');
+            if (savedTtsModel) {
+                document.getElementById('tts-model').value = savedTtsModel;
+            }
+
+            // 先尝试从缓存恢复声音列表
+            const cachedVoices = localStorage.getItem('cosyvoice2_voice_list');
+            if (cachedVoices) {
+                try {
+                    const voices = JSON.parse(cachedVoices);
+                    populateVoiceSelect(voices);
+
+                    // 恢复上次选择的声音
+                    const savedVoice = localStorage.getItem('cosyvoice2_tts_voice');
+                    if (savedVoice) {
+                        document.getElementById('tts-voice').value = savedVoice;
+                    }
+                } catch (e) {
+                    console.error('解析缓存的声音列表失败:', e);
+                }
+            }
+
+            // 如果有API Key，后台刷新声音列表
+            if (savedApiKey) {
+                addCustomVoicesToSelect();
+            }
+        });
+
+        // 切换标签页
+        const tabs = document.querySelectorAll('.tab');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const tabId = tab.getAttribute('data-tab');
+
+                // 激活点击的标签
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                // 显示对应的内容
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                document.getElementById(tabId).classList.add('active');
+            });
+        });
+
+        // 获取API Key并保存到localStorage
+        function getApiKey() {
+            const apiKey = document.getElementById('api-key').value.trim();
+            if (!apiKey) {
+                alert('请输入API Key');
+                return null;
+            }
+            
+            // 保存API Key到localStorage
+            localStorage.setItem('cosyvoice2_api_key', apiKey);
+            
+            return apiKey;
+        }
+
+        // 监听API Key输入变化，保存到localStorage
+        document.getElementById('api-key').addEventListener('change', function() {
+            const apiKey = this.value.trim();
+            if (apiKey) {
+                localStorage.setItem('cosyvoice2_api_key', apiKey);
+                // 更新自定义声音列表
+                addCustomVoicesToSelect();
+            }
+        });
+
+        // 监听上传模型变化
+        document.getElementById('upload-model').addEventListener('change', function() {
+            localStorage.setItem('cosyvoice2_upload_model', this.value);
+        });
+
+        // 监听TTS模型变化
+        document.getElementById('tts-model').addEventListener('change', function() {
+            localStorage.setItem('cosyvoice2_tts_model', this.value);
+        });
+
+        // 监听声音选择变化
+        document.getElementById('tts-voice').addEventListener('change', function() {
+            localStorage.setItem('cosyvoice2_tts_voice', this.value);
+        });
+
+        // 上传参考音频
+        document.getElementById('upload-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const apiKey = getApiKey();
+            if (!apiKey) return;
+
+            const model = document.getElementById('upload-model').value;
+            const customName = document.getElementById('custom-name').value;
+            const text = document.getElementById('reference-text').value;
+            const audioFile = document.getElementById('audio-file').files[0];
+
+            if (!audioFile) {
+                alert('请选择音频文件');
+                return;
+            }
+
+            const uploadLoading = document.getElementById('upload-loading');
+            const uploadResult = document.getElementById('upload-result');
+
+            uploadLoading.style.display = 'block';
+            uploadResult.textContent = '';
+
+            try {
+                // 将音频文件转换为 Base64
+                const audioBase64 = await fileToBase64(audioFile);
+                // 使用文件的实际 MIME 类型
+                const audioMimeType = audioFile.type || 'audio/mpeg';
+                console.log("音频文件类型:", audioMimeType);
+                const audioDataUrl = `data:${audioMimeType};base64,${audioBase64}`;
+
+                // 构建FormData，使用base64字符串而不是文件对象
+                const formData = new FormData();
+                formData.append('model', model);
+                formData.append('customName', customName);
+                formData.append('text', text);
+                formData.append('audio', audioDataUrl);
+
+                const response = await fetch('https://api.siliconflow.cn/v1/uploads/audio/voice', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    uploadResult.innerHTML = `<p>上传成功！</p><p>URI: ${data.uri}</p>`;
+                    // 上传成功后刷新语音列表
+                    addCustomVoicesToSelect();
+                } else {
+                    uploadResult.innerHTML = `<p>上传失败: ${data.error || response.statusText}</p>`;
+                }
+            } catch (error) {
+                uploadResult.textContent = `发生错误: ${error.message}`;
+            } finally {
+                uploadLoading.style.display = 'none';
+            }
+        });
+
+        // 文件转Base64函数
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => {
+                    // 去除URL前缀（例如 "data:audio/mpeg;base64,"）获取纯Base64字符串
+                    const base64String = reader.result.split(',')[1];
+                    resolve(base64String);
+                };
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // 获取参考音频列表
+        async function getVoiceList() {
+            const apiKey = getApiKey();
+            if (!apiKey) return;
+
+            const listLoading = document.getElementById('list-loading');
+            const voiceList = document.getElementById('voice-list');
+
+            listLoading.style.display = 'block';
+            voiceList.innerHTML = '';
+
+            try {
+                const response = await fetch('https://api.siliconflow.cn/v1/audio/voice/list', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && (data.results || data.result) && (data.results?.length > 0 || data.result?.length > 0)) {
+                    // 兼容 results 或 result 字段
+                    const voices = data.results || data.result || [];
+                    voices.forEach(voice => {
+                        const li = document.createElement('li');
+                        li.className = 'voice-item';
+
+                        const voiceInfo = document.createElement('div');
+                        voiceInfo.className = 'voice-info';
+                        voiceInfo.innerHTML = `
+            <p><strong>名称:</strong> ${voice.customName}</p>
+            <p><strong>模型:</strong> ${voice.model}</p>
+            <p><strong>文本:</strong> ${voice.text}</p>
+            <p><strong>URI:</strong> ${voice.uri}</p>
+        `;
+
+                        const deleteBtn = document.createElement('button');
+                        deleteBtn.className = 'delete-btn';
+                        deleteBtn.textContent = '删除';
+                        deleteBtn.onclick = () => deleteVoice(voice.uri);
+
+                        li.appendChild(voiceInfo);
+                        li.appendChild(deleteBtn);
+                        voiceList.appendChild(li);
+                    });
+                } else {
+                    voiceList.innerHTML = '<li>暂无参考音频</li>';
+                }
+
+                // 调试信息
+                console.log("API 返回数据:", data);
+            } catch (error) {
+                voiceList.innerHTML = `<li>获取列表失败: ${error.message}</li>`;
+            } finally {
+                listLoading.style.display = 'none';
+            }
+        }
+
+        // 刷新列表按钮
+        document.getElementById('refresh-list').addEventListener('click', getVoiceList);
+
+        // 删除参考音频
+        async function deleteVoice(uri) {
+            const apiKey = getApiKey();
+            if (!apiKey) return;
+
+            if (!confirm('确定要删除这个参考音频吗？')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('https://api.siliconflow.cn/v1/audio/voice/deletions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ uri })
+                });
+
+                if (response.ok) {
+                    alert('删除成功');
+                    getVoiceList(); // 刷新列表
+                    // 刷新文本转语音中的声音选择
+                    addCustomVoicesToSelect();
+                } else {
+                    const data = await response.json();
+                    alert(`删除失败: ${data.error || response.statusText}`);
+                }
+            } catch (error) {
+                alert(`发生错误: ${error.message}`);
+            }
+        }
+
+        // 文本转语音
+        document.getElementById('tts-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const apiKey = getApiKey();
+            if (!apiKey) return;
+
+            const model = document.getElementById('tts-model').value;
+            const input = document.getElementById('tts-input').value;
+            const voice = document.getElementById('tts-voice').value;
+            const responseFormat = document.getElementById('tts-format').value;
+            const sampleRate = document.getElementById('tts-sample-rate').value || undefined;
+            const speed = document.getElementById('tts-speed').value;
+            const gain = document.getElementById('tts-gain').value;
+            const stream = document.getElementById('tts-stream').checked;
+
+            const payload = {
+                model,
+                input,
+                voice,
+                response_format: responseFormat,
+                speed: parseFloat(speed),
+                gain: parseFloat(gain),
+                stream
+            };
+
+            if (sampleRate) {
+                payload.sample_rate = parseInt(sampleRate);
+            }
+
+            const ttsLoading = document.getElementById('tts-loading');
+            const ttsResult = document.getElementById('tts-result');
+            const audioPlayer = document.getElementById('audio-player');
+
+            ttsLoading.style.display = 'block';
+            audioPlayer.style.display = 'none';
+            audioPlayer.src = '';
+
+            try {
+                const response = await fetch('https://api.siliconflow.cn/v1/audio/speech', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const audioUrl = URL.createObjectURL(blob);
+
+                    audioPlayer.src = audioUrl;
+                    audioPlayer.style.display = 'block';
+                } else {
+                    try {
+                        const error = await response.json();
+                        ttsResult.innerHTML = `<p>生成失败: ${error.error || response.statusText}</p>`;
+                    } catch {
+                        ttsResult.innerHTML = `<p>生成失败: ${response.statusText}</p>`;
+                    }
+                }
+            } catch (error) {
+                ttsResult.innerHTML = `<p>发生错误: ${error.message}</p>`;
+            } finally {
+                ttsLoading.style.display = 'none';
+            }
+        });
+
+        // 填充声音选择下拉框
+        function populateVoiceSelect(voices) {
+            const voiceSelect = document.getElementById('tts-voice');
+            voiceSelect.innerHTML = ''; // 清空现有选项
+
+            if (voices && voices.length > 0) {
+                voices.forEach(voice => {
+                    const option = document.createElement('option');
+                    option.value = voice.uri;
+                    option.textContent = voice.customName;
+                    voiceSelect.appendChild(option);
+                });
+            } else {
+                // 如果没有自定义声音，添加提示选项
+                const option = document.createElement('option');
+                option.value = "";
+                option.textContent = "-- 暂无自定义声音 --";
+                option.disabled = true;
+                option.selected = true;
+                voiceSelect.appendChild(option);
+            }
+        }
+
+        // 添加自定义声音到下拉列表
+        function addCustomVoicesToSelect() {
+            const apiKey = document.getElementById('api-key').value.trim();
+            if (!apiKey) return;
+
+            // 保存当前选中的声音
+            const currentVoice = document.getElementById('tts-voice').value;
+
+            fetch('https://api.siliconflow.cn/v1/audio/voice/list', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`
+                }
+            })
+                .then(response => response.json())
+                .then(data => {
+                    // 兼容 results 或 result 字段
+                    const voices = data.results || data.result || [];
+
+                    // 缓存声音列表到localStorage
+                    localStorage.setItem('cosyvoice2_voice_list', JSON.stringify(voices));
+
+                    // 填充下拉框
+                    populateVoiceSelect(voices);
+
+                    // 尝试恢复之前选中的声音
+                    if (currentVoice) {
+                        document.getElementById('tts-voice').value = currentVoice;
+                    }
+                    // 如果恢复失败，尝试使用保存的声音
+                    if (!document.getElementById('tts-voice').value || document.getElementById('tts-voice').value === "") {
+                        const savedVoice = localStorage.getItem('cosyvoice2_tts_voice');
+                        if (savedVoice) {
+                            document.getElementById('tts-voice').value = savedVoice;
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('获取自定义声音失败:', error);
+
+                    // 发生错误时添加提示选项
+                    const voiceSelect = document.getElementById('tts-voice');
+                    voiceSelect.innerHTML = '';
+                    const option = document.createElement('option');
+                    option.value = "";
+                    option.textContent = "-- 获取声音列表失败 --";
+                    option.disabled = true;
+                    option.selected = true;
+                    voiceSelect.appendChild(option);
+                });
+        }
+    </script>
+</body>
+
+</html>
+
