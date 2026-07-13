@@ -1,0 +1,283 @@
+
+
+
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>视频文案处理器</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #F7F7F7;
+        }
+
+        textarea {
+            width: 100%;
+            height: 500px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border: 1px solid #DDD;
+            box-sizing: border-box;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #2196F3;
+            color: white;
+            font-size: 16px;
+            border: none;
+            cursor: pointer;
+            outline: none;
+        }
+
+        button:hover {
+            background-color: #1E88E5;
+        }
+
+    </style>
+</head>
+<body>
+    <h1>文案处理器</h1>
+    <textarea id="textArea" placeholder="请输入你的文案"></textarea>
+    <button onclick="processCity()">唯一化文案</button>
+    <button onclick="processJson()">适配快提词</button>
+    <button onclick="reverseJson()">逆向快提词转json</button>
+    <button onclick="addJsonTitle()">文案增加抬头</button>
+    <button onclick="removeJsonTitle()">文案收缩</button>
+    <button onclick="sortLine()">排序文案（必须有抬头才能排序）</button>
+    <button id="copyButton">复制到剪贴板</button>
+    <div id="message"></div>
+
+<!-- ...其他代码... -->
+
+<script>
+    const copyButton = document.getElementById('copyButton');
+
+    copyButton.addEventListener('click', function() {
+        textArea.select();
+        let messageDiv = document.getElementById('message');
+
+        // 尝试复制到剪贴板
+        try {
+            document.execCommand('copy');
+            messageDiv.textContent = "已复制文本!";
+            messageDiv.style.color = "green";
+        } catch (err) {
+            messageDiv.textContent = "文案复制失败，错误原因: " + e.message;
+            messageDiv.style.color = "red";
+        }
+    });
+
+    const cityConst = [
+        '江苏省南京市', '广东省广州市', '广东省深圳市', '浙江省杭州市', 
+        '江苏省苏州市', '四川省成都市', '福建省福州市', '湖北省武汉市', 
+        '江苏省徐州市', '河南省郑州市', '山东省济南市', '山东省青岛市', 
+        '广东省东莞市', '广东省珠海市', '内蒙古自治区呼和浩特市', '新疆维吾尔自治区乌鲁木齐市', 
+        '宁夏回族自治区银川市', '广西壮族自治区南宁市', '西藏自治区拉萨市', '贵州省贵阳市', 
+        '湖南省长沙市', '安徽省合肥市', '江西省南昌市', '辽宁省沈阳市', 
+        '吉林省长春市', '黑龙江省哈尔滨市', '河北省石家庄市', '山西省太原市', 
+        '陕西省西安市', '甘肃省兰州市', '青海省西宁市', '海南省海口市', 
+        '台湾省台北市', '香港特别行政区', '澳门特别行政区', '云南省昆明市', 
+        '浙江省宁波市', '广东省佛山市', '福建省厦门市', '河南省洛阳市', 
+        '河南省开封市', '云南省大理市', '四川省乐山市', '四川省绵阳市', 
+        '贵州省遵义市', '湖北省荆州市', '湖南省岳阳市', '广西壮族自治区桂林市',
+        '陕西省宝鸡市', '山东省烟台市', '山东省威海市', '辽宁省大连市', 
+        '吉林省吉林市', '黑龙江省齐齐哈尔市', '河北省秦皇岛市', '河北省唐山市', 
+        '山西省大同市', '安徽省芜湖市', '江西省九江市', '浙江省温州市', 
+        '浙江省绍兴市', '浙江省金华市', '广东省中山市', '江苏省常州市', 
+        '江苏省南通市', '江苏省连云港市', '江苏省盐城市', '江苏省泰州市', 
+        '江苏省扬州市', '江苏省镇江市', '四川省泸州市', '四川省德阳市', 
+        '湖北省黄石市', '湖北省襄阳市', '湖北省宜昌市', '湖北省荆门市', 
+        '湖北省孝感市', '湖北省十堰市', '湖南省株洲市', '湖南省湘潭市', 
+        '山东省临沂市', '山东省潍坊市', '河南省新乡市', '河南省安阳市', 
+        '河南省平顶山市', '河南省焦作市', '山西省运城市', '山西省忻州市', 
+        '江苏省宿迁市', '山西省临汾市'
+    ];
+
+    let cities = cityConst;
+
+    function getRandomCity() {
+        if (cities.length === 0) cities = cityConst;
+        let index = Math.floor(Math.random() * cities.length);
+        let city = cities[index];
+        cities.splice(index, 1); // 从数组中删除已使用过的城市名
+        return city;
+    }
+
+    function getRandomCityStr() {
+        return getRandomCity() + "和" + getRandomCity();
+    }
+
+    function processCity() {
+        cities = cityConst;
+        let textArea = document.getElementById('textArea');
+        let messageDiv = document.getElementById('message');
+        let chunks = textArea.value.split('\n\n');
+
+        // 第一遍遍历，记录每个行的出现次数
+        let lineCounts = {};
+        for (let i = 0; i < chunks.length; i++) {
+            let lines = chunks[i].split('\n');
+            if (lines[0] === '') continue;
+            lineCounts[lines[1]] = (lineCounts[lines[1]] || 0) + 1;
+        }
+        
+        // 第二遍遍历，对重复行添加城市
+        for (let i = 0; i < chunks.length; i++) {
+            let lines = chunks[i].split('\n');
+            if (lines[0] === '') continue;
+
+            if (lineCounts[lines[1]] >= 2) {
+                lines[1] = getRandomCityStr() + ' ' + lines[1];
+            }
+            chunks[i] = lines.join('\n');
+        }
+
+        textArea.value = chunks.join('\n\n');
+        messageDiv.textContent = chunks.length + "条文案已经唯一化";
+        messageDiv.style.color = "green";
+    }
+
+    function processJson() {
+        let textArea = document.getElementById('textArea');
+        let messageDiv = document.getElementById('message');
+        let chunks = textArea.value.split('\n\n');
+
+        for (let i = 0; i < chunks.length; i++) {
+            let lines = chunks[i].split('\n');
+            if (lines[0] === '') continue;
+            try {
+                let json = JSON.parse(lines[0]);
+                if (json.title) {
+                    lines[0] = json.title;
+                }
+                chunks[i] = lines.join('\n');
+            } catch (e) {
+                textArea.value = "";
+                messageDiv.textContent = "第 " + (i+1) + " 块解析失败，错误原因: " + e.message;
+                messageDiv.style.color = "red";
+                return;
+            }
+        }
+
+        textArea.value = chunks.join('\n\n');
+        messageDiv.textContent = chunks.length + "条文案已经适配快题词";
+        messageDiv.style.color = "green";
+    }
+
+    function reverseJson() {
+        let textArea = document.getElementById('textArea');
+        let messageDiv = document.getElementById('message');
+        let chunks = textArea.value.split('\n\n');
+
+        for (let i = 0; i < chunks.length; i++) {
+            let lines = chunks[i].split('\n');
+            var titleText = lines[0]
+
+            if (titleText === '') continue;
+            var titleObj = {
+                "title": titleText,
+                "account": "",
+                "shot_state": "",
+                "publish_time": "",
+                "is_commercial": false,
+                "note": ""
+            };
+            // null, 0 表示不要格式控制
+            titleText = JSON.stringify(titleObj, null, 0);
+            lines[0] = titleText
+            chunks[i] = lines.join('\n');
+        }
+
+        textArea.value = chunks.join('\n\n');
+        messageDiv.textContent = chunks.length + "条文案已经适配快题词";
+        messageDiv.style.color = "green";
+    }
+
+    function addJsonTitle() {
+        let textArea = document.getElementById('textArea');
+        let messageDiv = document.getElementById('message');
+        let chunks = textArea.value.split('\n\n');
+        let validChunks = []
+        for (let i = 0; i < chunks.length; i++) {
+            let lines = ["", ""];
+            lines[1] = chunks[i].split('\n')[0];
+            if (lines[1] == '') {
+                continue;
+            }
+            var titleText = lines[0]
+
+            var titleObj = {
+                "title": lines[1].slice(0, 10),
+                "account": "",
+                "shot_state": "",
+                "publish_time": "",
+                "is_commercial": false,
+                "note": ""
+            };
+            // null, 0 表示不要格式控制
+            titleText = JSON.stringify(titleObj, null, 0);
+            lines[0] = titleText
+            validChunks.push(lines.join('\n'));
+        }
+
+        textArea.value = validChunks.join('\n\n');
+        messageDiv.textContent = chunks.length + "条文案已经添加标题";
+        messageDiv.style.color = "green";
+    }
+
+    function removeJsonTitle() {
+        let textArea = document.getElementById('textArea');
+        let messageDiv = document.getElementById('message');
+        let chunks = textArea.value.split('\n\n');
+        let validChunks = []
+        for (let i = 0; i < chunks.length; i++) {
+            let lines = ["", ""];
+            lines[1] = chunks[i].split('\n')[1];
+            validChunks.push(lines[1]);
+        }
+
+        textArea.value = validChunks.join('\n');
+        messageDiv.textContent = chunks.length + "条文案已经收缩";
+        messageDiv.style.color = "green";
+    }
+
+    function sortLine() {
+        let textArea = document.getElementById('textArea');
+        let messageDiv = document.getElementById('message');
+        let lines = textArea.value.split('\n').filter(line => line.trim() !== '');
+        let validChunks = [];
+
+        for(var i = 0; i < lines.length; i +=2) {
+            validChunks.push([lines[i], lines[i + 1]].join("\n"));
+        }
+        
+        //对chunks进行排序，比较的是每个chunk的第二行的长度
+        validChunks.sort(function(a, b) {
+            let linesA = a.split('\n');
+            let linesB = b.split('\n');
+            if (linesA.length < 2) {
+                throw new Error('只有带标题或者标题json的才能排序');
+            }
+            
+            // 请确保每个chunk都有第二行，并且是像你期望的那样格式化的
+            return linesA[1].length - linesB[1].length;
+        });
+
+        chunkValue = validChunks.join('\n\n');
+
+        textArea.value = chunkValue;
+        
+        messageDiv.textContent = validChunks.length + "条文案已经排序";
+        messageDiv.style.color = "green";
+    }
+</script>
+
+</body>
+</html>
