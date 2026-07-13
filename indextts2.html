@@ -1,0 +1,486 @@
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>302AI IndexTTS2 API 客户端</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            height: 120px;
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .api-key-container {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+
+        .result-container {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            min-height: 100px;
+        }
+
+        .audio-player {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .status-bar {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .status-pending {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+
+        .status-completed {
+            background-color: #d4edda;
+            color: #155724;
+        }
+
+        .status-failed {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .emotion-section {
+            margin-top: 10px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            background-color: #fafafa;
+        }
+
+        .emotion-section h3 {
+            margin-top: 0;
+            font-size: 16px;
+            color: #555;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .loading:after {
+            content: " ";
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin: 0 10px;
+            border-radius: 50%;
+            border: 5px solid #3498db;
+            border-color: #3498db transparent #3498db transparent;
+            animation: loading 1.2s linear infinite;
+        }
+
+        @keyframes loading {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .history-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #fff;
+        }
+
+        .history-item .meta {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .history-item .text-preview {
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>302AI IndexTTS2 API 客户端</h1>
+
+        <div class="api-key-container">
+            <div class="form-group">
+                <label for="api-key">302AI API Key</label>
+                <input type="text" id="api-key" placeholder="输入您的 302AI API Key">
+            </div>
+        </div>
+
+        <form id="tts-form">
+            <div class="form-group">
+                <label for="tts-input">输入文本 (最大 2048 字符)</label>
+                <textarea id="tts-input" required maxlength="2048">美国顶级航母下水那天，全世界都在喝彩，偏偏有位中国院士说这船开不远，迟早得趴窝。</textarea>
+                <small id="char-count">0 / 2048</small>
+            </div>
+
+            <div class="form-group">
+                <label for="speaker-audio-url">参考音频 URL (speaker_audio_url)</label>
+                <select id="speaker-audio-select">
+                    <option value="">-- 输入新的或选择历史 --</option>
+                </select>
+                <input type="text" id="speaker-audio-url" required placeholder="https://example.com/reference.mp3" style="margin-top:5px;">
+                <small>选择历史记录或输入新 URL（新 URL 会自动保存）</small>
+            </div>
+
+            <div class="emotion-section">
+                <h3>情感控制 (可选)</h3>
+                <div class="form-group">
+                    <label for="emotion-audio-url">情感参考音频 URL</label>
+                    <input type="text" id="emotion-audio-url" placeholder="留空则不使用情感参考音频">
+                    <small>留空则不传；如与参考音频相同可勾选下方选项</small>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="emotion-same-as-speaker" checked> 情感音频与参考音频相同
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label for="emotion-alpha">emotion_alpha (0-1)</label>
+                    <input type="number" id="emotion-alpha" min="0" max="1" step="0.1" value="0.6">
+                </div>
+            </div>
+
+            <button type="submit" id="submit-btn" style="margin-top:20px;">生成语音</button>
+        </form>
+
+        <div class="loading" id="tts-loading"></div>
+        <div id="status-bar" class="status-bar" style="display:none;"></div>
+
+        <div class="result-container" id="tts-result">
+            <audio id="audio-player" controls class="audio-player" style="display:none;"></audio>
+            <div id="result-info"></div>
+        </div>
+
+        <h3 style="margin-top:30px;">历史记录</h3>
+        <div id="history-list"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://api.302.ai';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const savedApiKey = localStorage.getItem('indextts2_api_key');
+            if (savedApiKey) {
+                document.getElementById('api-key').value = savedApiKey;
+            }
+
+            const savedSpeakerUrl = localStorage.getItem('indextts2_speaker_url');
+            if (savedSpeakerUrl) {
+                document.getElementById('speaker-audio-url').value = savedSpeakerUrl;
+            }
+
+            renderSpeakerHistory();
+            updateCharCount();
+            renderHistory();
+        });
+
+        document.getElementById('api-key').addEventListener('change', function () {
+            localStorage.setItem('indextts2_api_key', this.value.trim());
+        });
+
+        document.getElementById('speaker-audio-url').addEventListener('change', function () {
+            localStorage.setItem('indextts2_speaker_url', this.value.trim());
+        });
+
+        document.getElementById('speaker-audio-select').addEventListener('change', function () {
+            if (this.value) {
+                document.getElementById('speaker-audio-url').value = this.value;
+                localStorage.setItem('indextts2_speaker_url', this.value);
+            }
+        });
+
+        function saveSpeakerUrl(url) {
+            if (!url) return;
+            const urls = JSON.parse(localStorage.getItem('indextts2_speaker_urls') || '[]');
+            if (!urls.includes(url)) {
+                urls.unshift(url);
+                if (urls.length > 50) urls.length = 50;
+                localStorage.setItem('indextts2_speaker_urls', JSON.stringify(urls));
+                renderSpeakerHistory();
+            }
+        }
+
+        function renderSpeakerHistory() {
+            const urls = JSON.parse(localStorage.getItem('indextts2_speaker_urls') || '[]');
+            const select = document.getElementById('speaker-audio-select');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">-- 输入新的或选择历史 --</option>';
+            urls.forEach(url => {
+                const opt = document.createElement('option');
+                opt.value = url;
+                const shortUrl = url.length > 60 ? '...' + url.slice(-57) : url;
+                opt.textContent = shortUrl;
+                select.appendChild(opt);
+            });
+            if (currentVal) select.value = currentVal;
+        }
+
+        document.getElementById('emotion-same-as-speaker').addEventListener('change', function () {
+            document.getElementById('emotion-audio-url').disabled = this.checked;
+        });
+
+        const ttsInput = document.getElementById('tts-input');
+        ttsInput.addEventListener('input', updateCharCount);
+
+        function updateCharCount() {
+            document.getElementById('char-count').textContent = `${ttsInput.value.length} / 2048`;
+        }
+
+        function getApiKey() {
+            const apiKey = document.getElementById('api-key').value.trim();
+            if (!apiKey) {
+                alert('请输入 302AI API Key');
+                return null;
+            }
+            localStorage.setItem('indextts2_api_key', apiKey);
+            return apiKey;
+        }
+
+        function setStatus(text, type) {
+            const bar = document.getElementById('status-bar');
+            bar.style.display = 'block';
+            bar.className = 'status-bar status-' + type;
+            bar.textContent = text;
+        }
+
+        document.getElementById('tts-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const apiKey = getApiKey();
+            if (!apiKey) return;
+
+            const text = document.getElementById('tts-input').value;
+            const speakerAudioUrl = document.getElementById('speaker-audio-url').value.trim();
+            const emotionSameAsSpeaker = document.getElementById('emotion-same-as-speaker').checked;
+            const emotionAudioUrl = emotionSameAsSpeaker ? speakerAudioUrl : document.getElementById('emotion-audio-url').value.trim();
+            const emotionAlpha = parseFloat(document.getElementById('emotion-alpha').value);
+
+            if (!speakerAudioUrl) {
+                alert('请输入参考音频 URL');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submit-btn');
+            const ttsLoading = document.getElementById('tts-loading');
+            const audioPlayer = document.getElementById('audio-player');
+            const resultInfo = document.getElementById('result-info');
+
+            submitBtn.disabled = true;
+            ttsLoading.style.display = 'block';
+            audioPlayer.style.display = 'none';
+            resultInfo.textContent = '';
+
+            const headers = {
+                'Authorization': `Bearer ${apiKey}`,
+                'Content-Type': 'application/json',
+            };
+
+            const payload = {
+                text: text,
+                speaker_audio_url: speakerAudioUrl,
+            };
+
+            if (emotionAudioUrl) {
+                payload.emotion_audio_url = emotionAudioUrl;
+                payload.emotion_alpha = emotionAlpha;
+            }
+
+            try {
+                setStatus('提交任务中...', 'pending');
+                const submitResp = await fetch(`${API_BASE}/302/index_tts2/task`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload),
+                });
+
+                if (!submitResp.ok) {
+                    const err = await submitResp.json().catch(() => ({}));
+                    throw new Error(`提交失败: ${submitResp.status} - ${JSON.stringify(err)}`);
+                }
+
+                const submitData = await submitResp.json();
+                const taskId = submitData.task_id;
+                if (!taskId) throw new Error('返回无 task_id: ' + JSON.stringify(submitData));
+
+                setStatus(`任务已提交，task_id: ${taskId}，轮询中...`, 'pending');
+
+                const maxWait = 1200;
+                const pollInterval = 5;
+                let elapsed = 0;
+
+                while (elapsed < maxWait) {
+                    await new Promise(r => setTimeout(r, pollInterval * 1000));
+                    elapsed += pollInterval;
+
+                    setStatus(`轮询中... ${elapsed}s / ${maxWait}s (task_id: ${taskId})`, 'pending');
+
+                    const pollResp = await fetch(`${API_BASE}/302/index_tts2/task?task_id=${taskId}`, {
+                        method: 'GET',
+                        headers: { 'Authorization': `Bearer ${apiKey}` },
+                    });
+
+                    if (!pollResp.ok) continue;
+
+                    const result = await pollResp.json();
+                    const state = result.state || '';
+
+                    if (state === 'completed' || state === 'SUCCESS') {
+                        const audioUrl = result.audio_url;
+                        if (!audioUrl) throw new Error('完成但无 audio_url');
+
+                        audioPlayer.src = audioUrl;
+                        audioPlayer.style.display = 'block';
+
+                        const info = [
+                            `duration: ${result.duration?.toFixed(2)}s`,
+                            `tokens: ${result.total_text_tokens}`,
+                            `sample_rate: ${result.sample_rate}`,
+                            `generation_time: ${result.generation_time?.toFixed(2)}s`,
+                        ].join(' | ');
+                        resultInfo.textContent = info;
+
+                        setStatus('生成成功!', 'completed');
+
+                        saveSpeakerUrl(speakerAudioUrl);
+
+                        addHistory({
+                            text: text.substring(0, 80),
+                            speakerUrl: speakerAudioUrl,
+                            audioUrl: audioUrl,
+                            duration: result.duration,
+                            generationTime: result.generation_time,
+                            time: new Date().toLocaleString(),
+                        });
+
+                        return;
+                    }
+
+                    const pendingStates = ['queued', 'processing', 'PENDING', 'RUNNING', 'STARTED', ''];
+                    if (!pendingStates.includes(state)) {
+                        const errorMsg = result.error?.message || JSON.stringify(result);
+                        throw new Error(`任务失败 (state=${state}): ${errorMsg}`);
+                    }
+                }
+
+                throw new Error(`任务超时 (${maxWait}s), task_id: ${taskId}`);
+
+            } catch (error) {
+                setStatus(error.message, 'failed');
+                resultInfo.textContent = error.message;
+            } finally {
+                ttsLoading.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        });
+
+        function addHistory(item) {
+            const history = JSON.parse(localStorage.getItem('indextts2_history') || '[]');
+            history.unshift(item);
+            if (history.length > 20) history.length = 20;
+            localStorage.setItem('indextts2_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const history = JSON.parse(localStorage.getItem('indextts2_history') || '[]');
+            const container = document.getElementById('history-list');
+            if (history.length === 0) {
+                container.innerHTML = '<p style="color:#888;">暂无历史记录</p>';
+                return;
+            }
+            container.innerHTML = history.map(item => `
+                <div class="history-item">
+                    <div class="meta">${item.time} | ${item.duration?.toFixed(2) || '?'}s | gen: ${item.generationTime?.toFixed(2) || '?'}s</div>
+                    <div class="text-preview">${item.text}</div>
+                    <audio controls class="audio-player" src="${item.audioUrl}"></audio>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+
+</html>
