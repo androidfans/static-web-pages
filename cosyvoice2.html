@@ -287,6 +287,7 @@
             </form>
             <div class="loading" id="tts-loading"></div>
             <div class="result-container" id="tts-result">
+                <p id="tts-message"></p>
                 <audio id="audio-player" controls class="audio-player" style="display:none;"></audio>
             </div>
         </div>
@@ -563,6 +564,8 @@
         }
 
         // 文本转语音
+        let currentAudioUrl = null;
+
         document.getElementById('tts-form').addEventListener('submit', async (e) => {
             e.preventDefault();
 
@@ -593,11 +596,16 @@
             }
 
             const ttsLoading = document.getElementById('tts-loading');
-            const ttsResult = document.getElementById('tts-result');
+            const ttsMessage = document.getElementById('tts-message');
             const audioPlayer = document.getElementById('audio-player');
 
             ttsLoading.style.display = 'block';
+            ttsMessage.textContent = '';
             audioPlayer.style.display = 'none';
+            if (currentAudioUrl) {
+                URL.revokeObjectURL(currentAudioUrl);
+                currentAudioUrl = null;
+            }
             audioPlayer.src = '';
 
             try {
@@ -614,18 +622,19 @@
                     const blob = await response.blob();
                     const audioUrl = URL.createObjectURL(blob);
 
+                    currentAudioUrl = audioUrl;
                     audioPlayer.src = audioUrl;
                     audioPlayer.style.display = 'block';
                 } else {
                     try {
                         const error = await response.json();
-                        ttsResult.innerHTML = `<p>生成失败: ${error.error || response.statusText}</p>`;
+                        ttsMessage.textContent = `生成失败: ${error.error || response.statusText}`;
                     } catch {
-                        ttsResult.innerHTML = `<p>生成失败: ${response.statusText}</p>`;
+                        ttsMessage.textContent = `生成失败: ${response.statusText}`;
                     }
                 }
             } catch (error) {
-                ttsResult.innerHTML = `<p>发生错误: ${error.message}</p>`;
+                ttsMessage.textContent = `发生错误: ${error.message}`;
             } finally {
                 ttsLoading.style.display = 'none';
             }
