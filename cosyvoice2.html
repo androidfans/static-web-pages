@@ -524,11 +524,40 @@
             });
         }
 
+        function fetchVoiceList(apiBaseUrl, apiKey) {
+            return fetch(`${apiBaseUrl}/v1/audio/voice/list?_t=${Date.now()}`, {
+                method: 'GET',
+                cache: 'no-store',
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`
+                }
+            });
+        }
+
+        function syncVoiceSelect(voices, preferredVoice = '') {
+            const voiceSelect = document.getElementById('tts-voice');
+            const currentVoice = preferredVoice || voiceSelect.value;
+
+            populateVoiceSelect(voices);
+
+            if (currentVoice && voices.some(voice => voice.uri === currentVoice)) {
+                voiceSelect.value = currentVoice;
+                return;
+            }
+
+            const savedVoice = localStorage.getItem('cosyvoice2_tts_voice');
+            if (savedVoice && voices.some(voice => voice.uri === savedVoice)) {
+                voiceSelect.value = savedVoice;
+            }
+        }
+
         // 获取参考音频列表
         async function getVoiceList() {
             const apiKey = getApiKey();
             if (!apiKey) return;
 
+            const requestService = activeApiService;
+            const apiBaseUrl = getApiBaseUrl();
             const listLoading = document.getElementById('list-loading');
             const voiceList = document.getElementById('voice-list');
 
@@ -536,18 +565,22 @@
             voiceList.innerHTML = '';
 
             try {
-                const response = await fetch(`${getApiBaseUrl()}/v1/audio/voice/list`, {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': `Bearer ${apiKey}`
-                    }
-                });
-
+                const response = await fetchVoiceList(apiBaseUrl, apiKey);
                 const data = await response.json();
 
-                if (response.ok && (data.results || data.result) && (data.results?.length > 0 || data.result?.length > 0)) {
-                    // 兼容 results 或 result 字段
-                    const voices = data.results || data.result || [];
+                if (!response.ok) {
+                    throw new Error(data.message || data.error || response.statusText);
+                }
+
+                // 兼容 results 或 result 字段
+                const voices = data.results || data.result || [];
+                localStorage.setItem(getVoiceListStorageKey(requestService), JSON.stringify(voices));
+
+                if (requestService !== activeApiService) return;
+
+                syncVoiceSelect(voices);
+
+                if (voices.length > 0) {
                     voices.forEach(voice => {
                         const li = document.createElement('li');
                         li.className = 'voice-item';
@@ -729,13 +762,14 @@
             // 保存当前选中的声音
             const currentVoice = document.getElementById('tts-voice').value;
 
-            fetch(`${apiBaseUrl}/v1/audio/voice/list`, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${apiKey}`
-                }
-            })
-                .then(response => response.json())
+            fetchVoiceList(apiBaseUrl, apiKey)
+                .then(async response => {
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw new Error(data.message || data.error || response.statusText);
+                    }
+                    return data;
+                })
                 .then(data => {
                     // 兼容 results 或 result 字段
                     const voices = data.results || data.result || [];
@@ -746,20 +780,8 @@
                     // 切换服务期间发出的旧请求不能覆盖当前服务的声音列表
                     if (requestService !== activeApiService) return;
 
-                    // 填充下拉框
-                    populateVoiceSelect(voices);
-
-                    // 尝试恢复之前选中的声音
-                    if (currentVoice) {
-                        document.getElementById('tts-voice').value = currentVoice;
-                    }
-                    // 如果恢复失败，尝试使用保存的声音
-                    if (!document.getElementById('tts-voice').value || document.getElementById('tts-voice').value === "") {
-                        const savedVoice = localStorage.getItem('cosyvoice2_tts_voice');
-                        if (savedVoice) {
-                            document.getElementById('tts-voice').value = savedVoice;
-                        }
-                    }
+                    // 填充下拉框并恢复有效选中项
+                    syncVoiceSelect(voices, currentVoice);
                 })
                 .catch(error => {
                     console.error('获取自定义声音失败:', error);
