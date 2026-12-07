@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CosyVoice2 API 客户端</title>
+    <title>SiliconFlow TTS API 客户端</title>
     <style>
         body {
             font-family: 'Arial', sans-serif;
@@ -151,6 +151,13 @@
             background-color: #f9f9f9;
         }
 
+        .notice {
+            margin-bottom: 20px;
+            padding: 12px 15px;
+            border-left: 4px solid #3498db;
+            background-color: #eef7fd;
+        }
+
         .loading {
             display: none;
             text-align: center;
@@ -183,7 +190,12 @@
 
 <body>
     <div class="container">
-        <h1>CosyVoice2 API 客户端</h1>
+        <h1>SiliconFlow TTS API 客户端</h1>
+
+        <div class="notice">
+            IndexTTS-2 将于 2026 年 12 月 9 日下线，已替换为官方建议的 fish-speech-1.5。
+            使用 Fish Speech 前，请先为该模型重新上传参考音频。
+        </div>
 
         <div class="api-key-container">
             <div class="form-group">
@@ -212,7 +224,7 @@
                     <label for="model">模型</label>
                     <select id="upload-model" required>
                         <option value="FunAudioLLM/CosyVoice2-0.5B">FunAudioLLM/CosyVoice2-0.5B</option>
-                        <option value="IndexTeam/IndexTTS-2">IndexTeam/IndexTTS-2</option>
+                        <option value="fishaudio/fish-speech-1.5">fishaudio/fish-speech-1.5</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -250,7 +262,7 @@
                     <label for="tts-model">模型</label>
                     <select id="tts-model" required>
                         <option value="FunAudioLLM/CosyVoice2-0.5B">FunAudioLLM/CosyVoice2-0.5B</option>
-                        <option value="IndexTeam/IndexTTS-2">IndexTeam/IndexTTS-2</option>
+                        <option value="fishaudio/fish-speech-1.5">fishaudio/fish-speech-1.5</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -302,6 +314,12 @@
 
     <script>
         let activeApiService = 'domestic';
+        const DEPRECATED_MODEL = 'IndexTeam/IndexTTS-2';
+        const REPLACEMENT_MODEL = 'fishaudio/fish-speech-1.5';
+
+        function migrateModel(model) {
+            return model === DEPRECATED_MODEL ? REPLACEMENT_MODEL : model;
+        }
 
         function getApiBaseUrl() {
             return activeApiService === 'international'
@@ -330,15 +348,17 @@
             }
 
             // 恢复上次使用的上传模型
-            const savedUploadModel = localStorage.getItem('cosyvoice2_upload_model');
+            const savedUploadModel = migrateModel(localStorage.getItem('cosyvoice2_upload_model'));
             if (savedUploadModel) {
                 document.getElementById('upload-model').value = savedUploadModel;
+                localStorage.setItem('cosyvoice2_upload_model', savedUploadModel);
             }
 
             // 恢复上次使用的TTS模型
-            const savedTtsModel = localStorage.getItem('cosyvoice2_tts_model');
+            const savedTtsModel = migrateModel(localStorage.getItem('cosyvoice2_tts_model'));
             if (savedTtsModel) {
                 document.getElementById('tts-model').value = savedTtsModel;
+                localStorage.setItem('cosyvoice2_tts_model', savedTtsModel);
             }
 
             // 先尝试从缓存恢复声音列表
@@ -441,6 +461,18 @@
         // 监听TTS模型变化
         document.getElementById('tts-model').addEventListener('change', function() {
             localStorage.setItem('cosyvoice2_tts_model', this.value);
+
+            const cachedVoices = localStorage.getItem(getVoiceListStorageKey());
+            if (cachedVoices) {
+                try {
+                    syncVoiceSelect(JSON.parse(cachedVoices));
+                } catch (error) {
+                    console.error('解析缓存的声音列表失败:', error);
+                    populateVoiceSelect([]);
+                }
+            } else {
+                populateVoiceSelect([]);
+            }
         });
 
         // 监听声音选择变化
@@ -537,16 +569,18 @@
         function syncVoiceSelect(voices, preferredVoice = '') {
             const voiceSelect = document.getElementById('tts-voice');
             const currentVoice = preferredVoice || voiceSelect.value;
+            const selectedModel = document.getElementById('tts-model').value;
+            const matchingVoices = voices.filter(voice => voice.model === selectedModel);
 
-            populateVoiceSelect(voices);
+            populateVoiceSelect(matchingVoices);
 
-            if (currentVoice && voices.some(voice => voice.uri === currentVoice)) {
+            if (currentVoice && matchingVoices.some(voice => voice.uri === currentVoice)) {
                 voiceSelect.value = currentVoice;
                 return;
             }
 
             const savedVoice = localStorage.getItem('cosyvoice2_tts_voice');
-            if (savedVoice && voices.some(voice => voice.uri === savedVoice)) {
+            if (savedVoice && matchingVoices.some(voice => voice.uri === savedVoice)) {
                 voiceSelect.value = savedVoice;
             }
         }
@@ -738,7 +772,7 @@
                 voices.forEach(voice => {
                     const option = document.createElement('option');
                     option.value = voice.uri;
-                    option.textContent = voice.customName;
+                    option.textContent = `${voice.customName} (${voice.model})`;
                     voiceSelect.appendChild(option);
                 });
             } else {
