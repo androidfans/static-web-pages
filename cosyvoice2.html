@@ -194,7 +194,7 @@
 
         <div class="notice">
             IndexTTS-2 将于 2026 年 12 月 9 日下线，已替换为官方建议的 fish-speech-1.5。
-            使用 Fish Speech 前，请先为该模型重新上传参考音频。
+            已上传的自定义音色仍可继续使用。
         </div>
 
         <div class="api-key-container">
@@ -461,18 +461,6 @@
         // 监听TTS模型变化
         document.getElementById('tts-model').addEventListener('change', function() {
             localStorage.setItem('cosyvoice2_tts_model', this.value);
-
-            const cachedVoices = localStorage.getItem(getVoiceListStorageKey());
-            if (cachedVoices) {
-                try {
-                    syncVoiceSelect(JSON.parse(cachedVoices));
-                } catch (error) {
-                    console.error('解析缓存的声音列表失败:', error);
-                    populateVoiceSelect([]);
-                }
-            } else {
-                populateVoiceSelect([]);
-            }
         });
 
         // 监听声音选择变化
@@ -569,18 +557,16 @@
         function syncVoiceSelect(voices, preferredVoice = '') {
             const voiceSelect = document.getElementById('tts-voice');
             const currentVoice = preferredVoice || voiceSelect.value;
-            const selectedModel = document.getElementById('tts-model').value;
-            const matchingVoices = voices.filter(voice => voice.model === selectedModel);
 
-            populateVoiceSelect(matchingVoices);
+            populateVoiceSelect(voices);
 
-            if (currentVoice && matchingVoices.some(voice => voice.uri === currentVoice)) {
+            if (currentVoice && voices.some(voice => voice.uri === currentVoice)) {
                 voiceSelect.value = currentVoice;
                 return;
             }
 
             const savedVoice = localStorage.getItem('cosyvoice2_tts_voice');
-            if (savedVoice && matchingVoices.some(voice => voice.uri === savedVoice)) {
+            if (savedVoice && voices.some(voice => voice.uri === savedVoice)) {
                 voiceSelect.value = savedVoice;
             }
         }
@@ -772,7 +758,7 @@
                 voices.forEach(voice => {
                     const option = document.createElement('option');
                     option.value = voice.uri;
-                    option.textContent = `${voice.customName} (${voice.model})`;
+                    option.textContent = voice.customName;
                     voiceSelect.appendChild(option);
                 });
             } else {
